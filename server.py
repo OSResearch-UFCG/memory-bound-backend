@@ -14,19 +14,23 @@ def allocate_and_touch(size_mb):
 
     # bytearray(size) pode vir de páginas ainda não mapeadas; escrever em cada
     # página força o SO a alocar memória física de verdade.
-    for position in range(0, size, PAGE_SIZE):
+    pages = range(0, size, PAGE_SIZE)
+    for position in pages:
         buffer[position] = 1
-
-    total = 0
-    for position in range(0, size, PAGE_SIZE):
-        total += buffer[position]
-    return total
+    return len(pages)
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         query = parse_qs(urlparse(self.path).query)
-        mb = int(query.get("mb", [DEFAULT_MB])[0])
+        try:
+            mb = int(query.get("mb", [DEFAULT_MB])[0])
+        except ValueError:
+            self.send_error(400, "mb precisa ser um inteiro")
+            return
+        if mb < 0:
+            self.send_error(400, "mb não pode ser negativo")
+            return
 
         pages_touched = allocate_and_touch(mb)
 
